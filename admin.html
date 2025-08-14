@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XINVIIL - Admin Panel</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
+    body {
+      margin: 0;
+      font-family: 'Montserrat', sans-serif;
+      background: linear-gradient(135deg, #121212, #1a1a1a);
+      color: #00bfff;
+      min-height: 100vh;
+      padding: 30px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      text-shadow: 0 0 15px #00bfff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: rgba(20, 20, 30, 0.9);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 25px #00bfff;
+    }
+
+    th, td {
+      padding: 12px 15px;
+      border-bottom: 1px solid #00bfff;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    th {
+      background: #00bfff;
+      color: #121212;
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    button.reset-btn, button.delete-btn, button.use-btn {
+      border: none;
+      padding: 8px 14px;
+      color: #121212;
+      font-weight: 700;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 10px #0099cc;
+      transition: background-color 0.3s ease;
+      margin: 0 3px;
+      user-select: none;
+    }
+    button.reset-btn {
+      background-color: #0099cc;
+    }
+    button.reset-btn:hover {
+      background-color: #007399;
+      box-shadow: 0 0 20px #007399;
+    }
+    button.delete-btn {
+      background-color: #ff5555;
+    }
+    button.delete-btn:hover {
+      background-color: #cc0000;
+      box-shadow: 0 0 20px #cc0000;
+      color: #fff;
+    }
+    button.use-btn {
+      background-color: #4caf50;
+      color: #fff;
+    }
+    button.use-btn:hover {
+      background-color: #388e3c;
+      box-shadow: 0 0 20px #388e3c;
+    }
+
+    #addKeySection {
+      margin-bottom: 30px;
+      text-align: center;
+    }
+
+    #newKeyInput {
+      padding: 12px 15px;
+      border-radius: 10px;
+      border: 2px solid #00bfff;
+      background: #121212;
+      color: #00bfff;
+      font-size: 16px;
+      outline: none;
+      width: 200px;
+      margin-right: 15px;
+      transition: border-color 0.3s ease;
+    }
+    #newKeyInput:focus {
+      border-color: #0099cc;
+    }
+
+    #addKeyBtn {
+      padding: 12px 20px;
+      background-color: #00bfff;
+      color: #121212;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 0 15px #00bfff;
+      transition: background-color 0.3s ease;
+      user-select: none;
+    }
+    #addKeyBtn:hover {
+      background-color: #0099cc;
+    }
+
+    #msgAdmin {
+      margin-top: 15px;
+      font-weight: 700;
+      min-height: 1.2rem;
+      color: #4caf50;
+      text-align: center;
+      user-select: none;
+    }
+
+    a.ip-link {
+      color: #00ffff;
+      text-decoration: underline;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    a.ip-link:hover {
+      color: #009999;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>XINVIIL - Admin Panel</h1>
+
+  <div id="addKeySection">
+    <input type="text" id="newKeyInput" placeholder="สร้างคีย์ใหม่" autocomplete="off" />
+    <button id="addKeyBtn">สร้างคีย์</button>
+    <div id="msgAdmin"></div>
+  </div>
+
+  <table id="keysTable">
+    <thead>
+      <tr>
+        <th>คีย์</th>
+        <th>สถานะ</th>
+        <th>IP ที่ล็อก</th>
+        <th>ลิ้งเช็ค IP</th>
+        <th>จัดการ</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- แถวคีย์จะถูกเติมโดย JS -->
+    </tbody>
+  </table>
+
+  <script>
+    const newKeyInput = document.getElementById('newKeyInput');
+    const addKeyBtn = document.getElementById('addKeyBtn');
+    const msgAdmin = document.getElementById('msgAdmin');
+    const keysTableBody = document.querySelector('#keysTable tbody');
+
+    // ฟังก์ชันดึง IP ของผู้ใช้ (async)
+    async function fetchUserIP() {
+      try {
+        const response = await fetch('https://api.ipify.org?format=json');
+        const data = await response.json();
+        return data.ip || '';
+      } catch {
+        return '';
+      }
+    }
+
+    function loadKeys() {
+      return JSON.parse(localStorage.getItem('keys')) || [];
+    }
+
+    function saveKeys(keys) {
+      localStorage.setItem('keys', JSON.stringify(keys));
+    }
+
+    function renderKeys() {
+      const keys = loadKeys();
+      keysTableBody.innerHTML = '';
+      if(keys.length === 0) {
+        keysTableBody.innerHTML = `<tr><td colspan="5" style="color:#999;">ยังไม่มีคีย์ในระบบ</td></tr>`;
+        return;
+      }
+      keys.forEach(({key, used, ip}) => {
+        const ipCheckLink = ip ? `<a class="ip-link" href="https://ipinfo.io/${ip}" target="_blank" rel="noopener noreferrer">เช็ค IP</a>` : '-';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${key}</td>
+          <td style="color:${used ? '#4caf50' : '#ff5555'}">${used ? 'ถูกใช้' : 'ยังไม่ถูกใช้'}</td>
+          <td>${ip || '-'}</td>
+          <td>${ipCheckLink}</td>
+          <td>
+            <button class="reset-btn" data-key="${key}">รีเซ็ตคีย์</button>
+            <button class="use-btn" data-key="${key}" ${used ? 'disabled' : ''}>ใช้คีย์</button>
+            <button class="delete-btn" data-key="${key}">ลบคีย์</button>
+          </td>
+        `;
+        keysTableBody.appendChild(tr);
+      });
+
+      // รีเซ็ตคีย์
+      document.querySelectorAll('.reset-btn').forEach(btn => {
+        btn.onclick = async () => {
+          const keyToReset = btn.getAttribute('data-key');
+          await resetKey(keyToReset);
+        };
+      });
+
+      // ใช้คีย์ (mark as used)
+      document.querySelectorAll('.use-btn').forEach(btn => {
+        btn.onclick = async () => {
+          const keyToUse = btn.getAttribute('data-key');
+          await markKeyUsed(keyToUse);
+        };
+      });
+
+      // ลบคีย์
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.onclick = () => {
+          const keyToDelete = btn.getAttribute('data-key');
+          if(confirm(`ยืนยันการลบคีย์ "${keyToDelete}" หรือไม่?`)) {
+            deleteKey(keyToDelete);
+          }
+        };
+      });
+    }
+
+    async function resetKey(key) {
+      let keys = loadKeys();
+      const index = keys.findIndex(k => k.key === key);
+      if(index === -1) return;
+      const userIP = await fetchUserIP();
+      keys[index].used = false;
+      keys[index].ip = userIP;
+      keys[index].lastUsed = null;
+      saveKeys(keys);
+      msgAdmin.style.color = '#4caf50';
+      msgAdmin.textContent = `รีเซ็ตคีย์ "${key}" เรียบร้อยแล้ว (IP: ${userIP})`;
+      renderKeys();
+      setTimeout(() => msgAdmin.textContent = '', 3000);
+    }
+
+    async function markKeyUsed(key) {
+      let keys = loadKeys();
+      const index = keys.findIndex(k => k.key === key);
+      if(index === -1) return;
+      const userIP = await fetchUserIP();
+      keys[index].used = true;
+      keys[index].ip = userIP;
+      keys[index].lastUsed = new Date().toISOString();
+      saveKeys(keys);
+      msgAdmin.style.color = '#4caf50';
+      msgAdmin.textContent = `คีย์ "${key}" ถูกใช้งานแล้ว (IP: ${userIP})`;
+      renderKeys();
+      setTimeout(() => msgAdmin.textContent = '', 3000);
+    }
+
+    function deleteKey(key) {
+      let keys = loadKeys();
+      keys = keys.filter(k => k.key !== key);
+      saveKeys(keys);
+      msgAdmin.style.color = '#4caf50';
+      msgAdmin.textContent = `ลบคีย์ "${key}" เรียบร้อยแล้ว`;
+      renderKeys();
+      setTimeout(() => msgAdmin.textContent = '', 3000);
+    }
+
+    addKeyBtn.addEventListener('click', () => {
+      const newKey = newKeyInput.value.trim();
+      if(newKey.length === 0) {
+        msgAdmin.style.color = '#ff5555';
+        msgAdmin.textContent = 'กรุณาใส่คีย์ก่อนสร้าง';
+        return;
+      }
+      let keys = loadKeys();
+      if(keys.find(k => k.key === newKey)) {
+        msgAdmin.style.color = '#ff5555';
+        msgAdmin.textContent = 'คีย์นี้มีอยู่แล้วในระบบ';
+        return;
+      }
+      keys.push({ key: newKey, used: false, ip: '', lastUsed: null });
+      saveKeys(keys);
+      newKeyInput.value = '';
+      msgAdmin.style.color = '#4caf50';
+      msgAdmin.textContent = `สร้างคีย์ "${newKey}" เรียบร้อยแล้ว`;
+      renderKeys();
+      setTimeout(() => msgAdmin.textContent = '', 3000);
+    });
+
+    // โหลดและแสดงตารางตอนเปิดหน้า
+    renderKeys();
+  </script>
+
+</body>
+</html>
